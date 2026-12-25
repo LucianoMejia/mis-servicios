@@ -91,7 +91,7 @@ func (h *Hub) runTunnel(ctx context.Context) error {
 		pid = cmd.Process.Pid
 		os.WriteFile(tunnelPIDFile, []byte(strconv.Itoa(pid)+"\n"), 0o644)
 	} else {
-		logf("Túnel https: sigo con el que ya estaba abierto (%s)", url)
+		logf("Túnel https: sigo con el mismo de antes (%s), la dirección no cambia", url)
 	}
 	if url != "" {
 		h.publishTunnel(url)
