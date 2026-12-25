@@ -1,0 +1,43 @@
+name: Probar y publicar
+
+# En cada push a main: corre las pruebas, compila el servidor central para Linux y lo publica como Release.
+# El servidor del panel revisa las Releases cada 10 minutos y se actualiza solo.
+# Cambiar solo servicios.json no crea Release: el servidor relee la lista directamente del repositorio.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["servicios.json", "README.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+      - run: go vet ./...
+      - run: go test -race -count=1 ./...
+      - id: v
+        run: echo "version=v1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+      - name: Compilar
+        run: |
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
+              -ldflags "-s -w -X main.version=${{ steps.v.outputs.version }} -X main.commit=${{ github.sha }} -X main.buildDate=$(date -u +%Y-%m-%d)" \
+              -o dist/servicios-linux-$arch .
+          done
+          (cd dist && sha256sum servicios-* > SHA256SUMS)
+      - name: Publicar Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.v.outputs.version }}" dist/* \
+            --title "Mis servicios ${{ steps.v.outputs.version }}" \
+            --notes "Compilado desde ${{ github.sha }}" --target "${{ github.sha }}"

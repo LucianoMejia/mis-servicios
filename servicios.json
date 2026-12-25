@@ -1,0 +1,24 @@
+{
+  "servicios": [
+    {
+      "nombre": "cuentas",
+      "titulo": "Mis cuentas",
+      "repo": "LucianoMejia/mis-cuentas",
+      "binario": "mis-cuentas",
+      "env": {
+        "ALLOWED_ORIGINS": "https://lucianomejia.github.io",
+        "PAGES_URL": "https://lucianomejia.github.io/mis-cuentas/"
+      }
+    },
+    {
+      "nombre": "pendientes",
+      "titulo": "Mis pendientes",
+      "repo": "LucianoMejia/mis-pendientes",
+      "binario": "mis-pendientes",
+      "env": {
+        "ALLOWED_ORIGINS": "https://lucianomejia.github.io",
+        "PAGES_URL": "https://lucianomejia.github.io/mis-pendientes/"
+      }
+    }
+  ]
+}
