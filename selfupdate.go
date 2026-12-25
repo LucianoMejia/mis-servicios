@@ -28,6 +28,7 @@ func (h *Hub) checkSelfUpdate(ctx context.Context) {
 		return
 	}
 	h.execNew = exe
+	h.keepTunnel = true
 	select {
 	case h.restartSelf <- struct{}{}:
 	default:

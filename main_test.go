@@ -184,3 +184,23 @@ func TestHubEndToEnd(t *testing.T) {
 		t.Errorf("servicio quitado responde %d", code)
 	}
 }
+
+func TestTrustProxyYExited(t *testing.T) {
+	env := strings.Join(childEnv([]string{"TRUST_PROXY=false"}, Servicio{Nombre: "a"}, 1, "/d"), ";")
+	if !strings.Contains(env, "TRUST_PROXY=true") || strings.Contains(env, "TRUST_PROXY=false") {
+		t.Errorf("TRUST_PROXY: %s", env)
+	}
+	cmd := exec.Command("sleep", "30")
+	if err := cmd.Start(); err != nil {
+		t.Skip(err)
+	}
+	pid := cmd.Process.Pid
+	if exited(pid) {
+		t.Fatal("recién lanzado no debería haber terminado")
+	}
+	cmd.Process.Kill()
+	time.Sleep(200 * time.Millisecond)
+	if !exited(pid) {
+		t.Fatal("debería haber terminado")
+	}
+}

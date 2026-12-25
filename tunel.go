@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -11,7 +10,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
+	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -60,35 +62,121 @@ func (h *Hub) startTunnel(ctx context.Context) {
 	}
 }
 
+// runTunnel mantiene cloudflared corriendo. El proceso escribe en data/cloudflared.log y su PID queda en
+// data/cloudflared.pid: así, cuando el servidor central se actualiza a sí mismo (se relanza con exec, mismo PID),
+// adopta el túnel que ya estaba y la dirección https no cambia.
 func (h *Hub) runTunnel(ctx context.Context) error {
-	os.Remove(tunnelFile) // la dirección cambia en cada arranque
-	bin, err := ensureCloudflared(ctx)
-	if err != nil {
-		return err
+	pid, url := h.adoptTunnel()
+	logPath := filepath.Join(dataDir, "cloudflared.log")
+	if pid == 0 {
+		os.Remove(tunnelFile) // túnel nuevo: dirección nueva
+		bin, err := ensureCloudflared(ctx)
+		if err != nil {
+			return err
+		}
+		lf, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+		if err != nil {
+			return err
+		}
+		home, _ := filepath.Abs(dataDir)
+		cmd := exec.Command(bin, "tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://127.0.0.1:"+h.port)
+		cmd.Env = append(os.Environ(), "HOME="+home)
+		cmd.Stdout, cmd.Stderr = lf, lf
+		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		err = cmd.Start()
+		lf.Close()
+		if err != nil {
+			return err
+		}
+		pid = cmd.Process.Pid
+		os.WriteFile(tunnelPIDFile, []byte(strconv.Itoa(pid)+"\n"), 0o644)
+	} else {
+		logf("Túnel https: sigo con el que ya estaba abierto (%s)", url)
 	}
-	home, _ := filepath.Abs(dataDir)
-	cmd := exec.CommandContext(ctx, bin, "tunnel", "--no-autoupdate", "--protocol", "http2", "--url", "http://127.0.0.1:"+h.port)
-	cmd.Env = append(os.Environ(), "HOME="+home)
-	out, err := cmd.StderrPipe()
-	if err != nil {
-		return err
+	if url != "" {
+		h.publishTunnel(url)
 	}
-	cmd.Stdout = cmd.Stderr
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	sc := bufio.NewScanner(out)
-	for sc.Scan() {
-		if u := tunnelURLRe.FindString(sc.Text()); u != "" && h.tunnel.URL() == "" {
-			h.tunnel.set(u)
-			os.WriteFile(tunnelFile, []byte(u+"\n"), 0o644)
-			logf("Dirección https pública: %s", u)
-			for _, p := range h.list() {
-				logf("  %s → %s/%s/", p.info().Titulo, u, p.name())
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			if !h.keepTunnel {
+				syscall.Kill(pid, syscall.SIGTERM)
+				reapWait(pid, 5*time.Second)
+				os.Remove(tunnelPIDFile)
+			}
+			return nil
+		case <-tick.C:
+		}
+		if exited(pid) {
+			os.Remove(tunnelPIDFile)
+			return fmt.Errorf("cloudflared se detuvo")
+		}
+		if h.tunnel.URL() == "" {
+			if b, err := os.ReadFile(logPath); err == nil {
+				if u := tunnelURLRe.FindString(string(b)); u != "" {
+					h.publishTunnel(u)
+				}
 			}
 		}
 	}
-	return cmd.Wait()
+}
+
+var tunnelPIDFile = filepath.Join(dataDir, "cloudflared.pid")
+
+func (h *Hub) publishTunnel(u string) {
+	h.tunnel.set(u)
+	os.WriteFile(tunnelFile, []byte(u+"\n"), 0o644)
+	logf("Dirección https pública: %s", u)
+	for _, p := range h.list() {
+		logf("  %s → %s/%s/", p.info().Titulo, u, p.name())
+	}
+}
+
+// adoptTunnel recupera el cloudflared que dejó corriendo la versión anterior del servidor central.
+func (h *Hub) adoptTunnel() (int, string) {
+	b, err := os.ReadFile(tunnelPIDFile)
+	if err != nil {
+		return 0, ""
+	}
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
+	if pid <= 0 || exited(pid) {
+		os.Remove(tunnelPIDFile)
+		return 0, ""
+	}
+	cl, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+	if !strings.Contains(string(cl), "cloudflared") || !strings.Contains(string(cl), "127.0.0.1:"+h.port) {
+		os.Remove(tunnelPIDFile)
+		return 0, ""
+	}
+	u, _ := os.ReadFile(tunnelFile)
+	return pid, tunnelURLRe.FindString(string(u))
+}
+
+// exited dice si el proceso terminó (y lo recoge si era hijo nuestro, aunque lo haya lanzado la versión anterior).
+func exited(pid int) bool {
+	var ws syscall.WaitStatus
+	wpid, err := syscall.Wait4(pid, &ws, syscall.WNOHANG, nil)
+	if wpid == pid {
+		return true
+	}
+	if err == syscall.ECHILD { // no es hijo nuestro: mirar si sigue existiendo
+		return syscall.Kill(pid, 0) != nil
+	}
+	return false
+}
+
+func reapWait(pid int, d time.Duration) {
+	end := time.Now().Add(d)
+	for time.Now().Before(end) {
+		if exited(pid) {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	syscall.Kill(pid, syscall.SIGKILL)
+	exited(pid)
 }
 
 func cloudflaredPath() string {

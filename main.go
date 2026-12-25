@@ -52,6 +52,7 @@ type Hub struct {
 
 	restartSelf chan struct{}
 	execNew     string // ruta del ejecutable nuevo del propio servidor, si hay que relanzarse
+	keepTunnel  bool   // al relanzarse, el túnel sigue abierto y conserva su dirección
 }
 
 func envOr(k, d string) string {

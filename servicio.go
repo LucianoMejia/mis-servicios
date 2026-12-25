@@ -339,13 +339,17 @@ func childEnv(base []string, s Servicio, port int, dataDir string) []string {
 	env := make([]string, 0, len(base)+len(s.Env)+5)
 	for _, kv := range base {
 		k, _, _ := strings.Cut(kv, "=")
-		if reservadas[k] || s.Env[k] != "" || k == "ALLOWED_ORIGINS" || k == "PAGES_URL" || k == "PUBLIC_URL" {
+		if reservadas[k] || s.Env[k] != "" || k == "TRUST_PROXY" || k == "ALLOWED_ORIGINS" || k == "PAGES_URL" || k == "PUBLIC_URL" {
 			continue
 		}
 		env = append(env, kv)
 	}
 	for k, v := range s.Env {
 		env = append(env, k+"="+v)
+	}
+	if s.Env["TRUST_PROXY"] == "" {
+		// Solo el servidor central les habla (escuchan en 127.0.0.1): la IP real viene en CF-Connecting-IP / X-Forwarded-For.
+		env = append(env, "TRUST_PROXY=true")
 	}
 	return append(env,
 		fmt.Sprintf("SERVER_PORT=%d", port),
