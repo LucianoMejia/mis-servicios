@@ -19,6 +19,17 @@
         "ALLOWED_ORIGINS": "https://lucianomejia.github.io",
         "PAGES_URL": "https://lucianomejia.github.io/mis-pendientes/"
       }
+    },
+    {
+      "nombre": "pizarra",
+      "titulo": "Mi Pizarra",
+      "repo": "LucianoMejia/mi-pizarra",
+      "binario": "mi-pizarra",
+      "env": {
+        "ALLOWED_ORIGINS": "https://lucianomejia.github.io",
+        "PAGES_URL": "https://lucianomejia.github.io/mi-pizarra/",
+        "GOOGLE_CLIENT_ID": "288777823206-g10oh5sko725b6pbjf9cj8f9k6finun4.apps.googleusercontent.com"
+      }
     }
   ]
 }
