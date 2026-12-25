@@ -40,6 +40,12 @@ Cada app recibe `SERVER_PORT` (un puerto interno), `HOST=127.0.0.1`, `DATA_DIR=a
 
 ## Panel
 
-Arranque: `if [ -f servicios.new ]; then mv -f servicios.new servicios; fi; chmod +x servicios; ./servicios`
+Servidor **Mis servicios** (`8ffedf22`, LuxuryNodes / Calagopus). Usa el egg «Mis cuentas», cuyo arranque es
+`if [ -f mis-cuentas.new ]; then mv -f mis-cuentas.new mis-cuentas; fi; chmod +x mis-cuentas; ./mis-cuentas`,
+así que **el ejecutable del servidor central está en la raíz con el nombre `mis-cuentas`** (la app Mis cuentas
+de verdad está en `apps/cuentas/`). Se actualiza solo; no hace falta subir nada.
+
+- No uses «Reinstall Server»: el instalador del egg compilaría la app Mis cuentas en la raíz en lugar del servidor central.
+- Para cambiarlo a mano: descarga `servicios-linux-amd64` de la última Release y súbelo a la raíz como `mis-cuentas.new`, luego reinicia.
 
 En `/` responde el estado en JSON (versiones y si cada app está en marcha).
