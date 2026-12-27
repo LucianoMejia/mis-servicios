@@ -21,13 +21,15 @@ func (h *Hub) console(r io.Reader) {
 		}
 		switch f[0] {
 		case "ayuda", "help", "?":
-			logf("Órdenes: estado · tunel · reiniciar <app|todo> · actualizar · lista · detener")
+			logf("Órdenes: estado · estadisticas · tunel · reiniciar <app|todo> · actualizar · lista · detener")
 		case "estado", "status":
 			logf("Mis servicios %s · túnel: %s", version, orDash2(h.tunnel.URL(), "aún sin dirección"))
 			for _, p := range h.list() {
 				i := p.info()
 				logf("  %-12s %-12s %s  %s", i.Nombre, i.Estado, orDash(i.Version), i.Ruta)
 			}
+		case "estadisticas", "estadísticas", "stats":
+			h.estadisticas()
 		case "tunel", "túnel":
 			if u := h.tunnel.URL(); u != "" {
 				logf("Dirección https pública: %s", u)

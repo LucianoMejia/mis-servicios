@@ -36,7 +36,10 @@ Cada app recibe `SERVER_PORT` (un puerto interno), `HOST=127.0.0.1`, `DATA_DIR=a
 
 ## Consola del panel
 
-`estado` · `tunel` · `reiniciar <app|todo>` · `actualizar` · `lista` · `detener`
+`estado` · `estadisticas` · `tunel` · `reiniciar <app|todo>` · `actualizar` · `lista` · `detener`
+
+`estadisticas` (o `stats`) muestra, por app, las cuentas registradas, las altas de los últimos 7 y 30 días,
+las cuentas activas y cuánto contenido hay. Son solo totales y salen únicamente en la consola, nunca por el túnel.
 
 ## Panel
 
